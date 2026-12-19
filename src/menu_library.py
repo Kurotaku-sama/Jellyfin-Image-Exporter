@@ -87,9 +87,17 @@ class MenuLibrary:
             api_key = input("Enter API key: ").strip()
             print()
 
-            # Get library_path in interactive mode
+            # In automation mode the path belongs to the machine that will
+            # later run the generated command, so it is asked for without
+            # checking it locally. An empty input is allowed and gets a
+            # warning before the command is generated.
             library_path = ""
-            if not automation_mode:
+            if automation_mode:
+                MenuLibrary.clear_screen()
+                print("Enter the Jellyfin metadata folder path as seen from the machine")
+                print("that will run the generated command (not checked locally).")
+                library_path = input("Library folder path: ").strip()
+            else:
                 while True:
                     MenuLibrary.clear_screen()
                     library_path = input("Enter library folder path (local or network share): ").strip()
@@ -111,8 +119,8 @@ class MenuLibrary:
             )
 
             if jellyfin.test_connection():
-                # In automation mode, library_path is not collected here and
-                # stays empty; show_library_menu handles both modes the same way.
+                # show_library_menu handles interactive and automation mode
+                # the same way, only the action after selection differs
                 MenuLibrary.show_library_menu(jellyfin, automation_mode)
                 return
             else:

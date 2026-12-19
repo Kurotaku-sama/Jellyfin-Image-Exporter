@@ -30,7 +30,9 @@ class Settings:
         Returns:
             dict: All settings as plain string values, keyed by setting name
         """
-        parser = configparser.ConfigParser()
+        # Interpolation is disabled, since values like API keys, URLs or
+        # paths may contain a literal "%" (e.g. "%20" or "%APPDATA%")
+        parser = configparser.ConfigParser(interpolation=None)
         file_exists = os.path.exists(CONFIG_FILE)
 
         if file_exists:
@@ -64,7 +66,7 @@ class Settings:
         Args:
             settings (dict): Settings to write, keyed the same way as DEFAULT_SETTINGS
         """
-        parser = configparser.ConfigParser()
+        parser = configparser.ConfigParser(interpolation=None)
         parser[SECTION] = {key: str(value) for key, value in settings.items()}
         Settings._write(parser)
 

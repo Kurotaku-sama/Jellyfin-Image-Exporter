@@ -266,8 +266,8 @@ class ExportPrompts:
                     export_options['jellyfin_url'] = jellyfin.url
                     export_options['api_key'] = jellyfin.api_key
                     print(Colors.wrap("\nWARNING: Using current session parameters without verification", Colors.YELLOW))
-                    # library_path is only collected outside automation mode, so warn here if it is still empty before
-                    # it ends up in the generated command.
+                    # The library path may have been left empty when it was asked for, so warn here before an
+                    # empty --library-path ends up in the generated command.
                     if not export_options.get('library_path'):
                         print(Colors.wrap("WARNING: No library path was set for this session.", Colors.YELLOW))
                         print("The generated command will contain an empty --library-path")

@@ -11,6 +11,31 @@ class AutoGenerator:
         os.system("cls" if os.name == "nt" else "clear")
 
     @staticmethod
+    def _quote_arg(value):
+        """
+        Wraps a value in double quotes for the generated command.
+
+        On Windows a backslash directly before the closing quote escapes
+        it, so e.g. "D:\\" would swallow the quote and break the command.
+        Doubling the trailing backslashes turns them back into literal
+        ones (2n backslashes before a quote become n), which also yields
+        the same value in POSIX shells.
+
+        Args:
+            value (str): The raw argument value
+
+        Returns:
+            str: The quoted argument
+        """
+        value = str(value)
+        stripped = value.rstrip("\\")
+        trailing = len(value) - len(stripped)
+        # Built outside the f-string, since backslashes inside f-string
+        # expressions are only allowed from Python 3.12 on
+        doubled = "\\" * (trailing * 2)
+        return f'"{stripped}{doubled}"'
+
+    @staticmethod
     def prepare_export_automation(jellyfin, selected_library):
         """
         Starts an interactive automation setup and prints the final command.
@@ -48,10 +73,10 @@ class AutoGenerator:
         # Build the base command
         final_command = [
             "main.py",
-            f"--library-id \"{library_id}\"",
+            f"--library-id {AutoGenerator._quote_arg(library_id)}",
             f"--export-method {export_method}",
             f"--episode-thumbnails {export_episode_thumbs}",
-            f"--target-paths \"{joined_paths}\"",
+            f"--target-paths {AutoGenerator._quote_arg(joined_paths)}",
             f"--connection-method {connection_method}"
         ]
 
@@ -69,9 +94,9 @@ class AutoGenerator:
         # Add connection-specific parameters
         if connection_method == "parameters":
             final_command.extend([
-                f"--url \"{export_options.get('jellyfin_url', '')}\"",
-                f"--api-key \"{export_options.get('api_key', '')}\"",
-                f"--library-path \"{export_options.get('library_path', '')}\""
+                f"--url {AutoGenerator._quote_arg(export_options.get('jellyfin_url', ''))}",
+                f"--api-key {AutoGenerator._quote_arg(export_options.get('api_key', ''))}",
+                f"--library-path {AutoGenerator._quote_arg(export_options.get('library_path', ''))}"
             ])
 
         # Join all parts into a single command string

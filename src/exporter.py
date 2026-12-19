@@ -1,9 +1,9 @@
 import sys
 sys.dont_write_bytecode = True
 import os
-import re
 import shutil
 from .colors import Colors
+from .server_path import ServerPath
 
 class Exporter:
     # Maps a cached season image name (without extension) to the suffix
@@ -226,22 +226,11 @@ class Exporter:
         Returns:
             int or None: Index of matching root or None if no match found
         """
-        # Normalize the item path for consistent comparison
-        item_path = Exporter.normalize_path(item_path)
-
+        # Both are server paths, so they are compared as strings via
+        # ServerPath instead of the local file system, which may run a
+        # different OS than the Jellyfin server
         for i, root in enumerate(library_roots):
-            # Normalize the root path and ensure trailing separator
-            norm_root = Exporter.normalize_path(root)
-            if not norm_root.endswith(os.sep):
-                norm_root += os.sep
-
-            # Add trailing separator to item path for accurate comparison
-            norm_item = item_path
-            if not norm_item.endswith(os.sep):
-                norm_item += os.sep
-
-            # Check if the item path starts with the normalized root path + separator
-            if norm_item.startswith(norm_root):
+            if ServerPath.relative_parts(item_path, root) is not None:
                 return i  # Return the index of the matching root
 
         return None  # No matching root found
@@ -301,7 +290,7 @@ class Exporter:
                     continue
                 current_target_path = target_paths[target_idx]
 
-            dest_dir = os.path.join(current_target_path, series["folder_name"])
+            dest_dir = ServerPath.to_local(current_target_path, [series["folder_name"]])
 
             # Check if there are any files to copy before creating the directory
             has_files_to_copy = False
@@ -381,7 +370,7 @@ class Exporter:
 
         # Skip if no metadata directory available or no metadata found
         if not series["metadata_dir"] or len(series["series_files"]) == 0:
-            print(Colors.wrap("  No images found", Colors.YELLOW))
+            print(Colors.wrap("  No series images found", Colors.YELLOW))
             return tuple(counters)
 
         # Process each series-level image file
@@ -417,6 +406,9 @@ class Exporter:
         """
         # Initialize counters for all operation types
         counters = [0]*7  # [copied, skipped, updated, kept, missing, errors, long_paths]
+        # Tracks whether any season had cached images at all, so the hint
+        # below isn't shown when images exist but were skipped on purpose
+        has_season_files = False
         # Process each season in the series
         if len(series["seasons"]) > 0:
             print(Colors.wrap("Processing season images:", Colors.MAGENTA))
@@ -424,6 +416,7 @@ class Exporter:
             # Skip if no metadata directory exists for this season
             if not season["metadata_dir"] or not season["files"]:
                 continue
+            has_season_files = True
 
             # Build the filename prefix Jellyfin looks for in the series
             # folder: "season-specials" for season 0, "seasonNN" otherwise
@@ -458,8 +451,8 @@ class Exporter:
                 except Exception as e:
                     print(Colors.wrap(f"Error processing {filename}: {e}", Colors.RED))
                     counters[5] += 1  # Increment error counter
-        if sum(counters) == 0:
-            print(Colors.wrap("  No images found", Colors.YELLOW))
+        if len(series["seasons"]) > 0 and not has_season_files:
+            print(Colors.wrap("  No season images found", Colors.YELLOW))
 
         return tuple(counters)
 
@@ -516,9 +509,10 @@ class Exporter:
         print(Colors.wrap("Processing episode thumbnails:", Colors.MAGENTA))
         for episode, metadata_dir, thumb_file in episode_thumbs:
             try:
-                # Calculate relative path within the series
-                rel_path = os.path.dirname(episode["Path"].replace(series["path"], "", 1)).strip("/\\")
-                dest_dir = os.path.join(target_path, series["folder_name"], rel_path)
+                # Subfolders between the series folder and the episode file
+                # (e.g. "Season 01"), the file name itself is dropped
+                rel_parts = ServerPath.relative_parts(episode["Path"], series["path"]) or []
+                dest_dir = ServerPath.to_local(target_path, [series["folder_name"]] + rel_parts[:-1])
 
                 # Create the destination directory and track whether it
                 # required Windows long-path handling
@@ -526,8 +520,9 @@ class Exporter:
                 if success and is_long_path:
                     counters[6] += 1
 
-                # Sanitize episode name for filesystem use
-                episode_name = re.sub(r'[\\/*?:"<>|]', "", os.path.splitext(os.path.basename(episode["Path"]))[0])
+                # Episode file name without extension, made safe for the
+                # local file system only where that is actually required
+                episode_name = ServerPath.sanitize_component(os.path.splitext(ServerPath.basename(episode["Path"]))[0])
 
                 src_path = os.path.join(library_metadata_path, metadata_dir, thumb_file)
                 dest_file = os.path.join(dest_dir, f"{episode_name}-thumb.jpg")
@@ -600,27 +595,13 @@ class Exporter:
                     continue
                 current_target_path = target_paths[target_idx]
 
-            # Calculate relative path from library root
-            # First normalize both paths for accurate comparison
-            norm_movie_path = Exporter.normalize_path(movie["path"])
-            norm_library_root = Exporter.normalize_path(library_roots[target_idx])
-
-            # Ensure library root ends with separator for proper path replacement
-            if not norm_library_root.endswith(os.sep):
-                norm_library_root += os.sep
-
-            # Get relative path by removing library root from movie path
-            if norm_movie_path.startswith(norm_library_root):
-                rel_path = norm_movie_path[len(norm_library_root):]
-            else:
-                # Fallback for unexpected cases
-                rel_path = os.path.dirname(norm_movie_path)
-
-            # Get directory portion (remove filename) and clean path
-            rel_path = os.path.dirname(rel_path).strip("/\\")
+            # Folders between the library root and the video file, the
+            # file name itself is dropped. The root is known to match here,
+            # since target_idx was found via the same comparison.
+            rel_parts = ServerPath.relative_parts(movie["path"], library_roots[target_idx]) or []
 
             # Construct full destination directory path
-            dest_dir = os.path.join(current_target_path, rel_path)
+            dest_dir = ServerPath.to_local(current_target_path, rel_parts[:-1])
 
             # Check if there are any files to copy before creating the directory
             has_files_to_copy = movie["metadata_dir"] and len(movie["files"]) > 0
@@ -644,18 +625,14 @@ class Exporter:
                     if not movie["metadata_dir"]:
                         continue
 
-                    # Build full source path
+                    # Build full source path. A missing source file is
+                    # detected and counted by _copy_file_with_comparison,
+                    # which also applies Windows long path handling first.
                     src_path = os.path.join(library_metadata_path, movie["metadata_dir"], filename)
-
-                    # Skip if source file doesn't exist
-                    if not os.path.exists(src_path):
-                        print(f"  Source file not found: {src_path}")
-                        counters[4] += 1
-                        continue
 
                     # Create destination filename pattern: moviename-imagetype.ext
                     # Remove video extension from the movie filename
-                    base_name = os.path.splitext(movie["filename"])[0]
+                    base_name = ServerPath.sanitize_component(os.path.splitext(movie["filename"])[0])
                     # Extract extension and image type from the image file
                     ext = os.path.splitext(filename)[1]
                     image_type = os.path.splitext(filename)[0]
@@ -785,18 +762,8 @@ class Exporter:
 
             # Calculate the album's path relative to its library root, so an
             # artist folder the album sits under is preserved in the export
-            norm_album_path = Exporter.normalize_path(album["path"])
-            norm_library_root = Exporter.normalize_path(library_roots[target_idx])
-
-            if not norm_library_root.endswith(os.sep):
-                norm_library_root += os.sep
-
-            if norm_album_path.startswith(norm_library_root):
-                rel_path = norm_album_path[len(norm_library_root):].strip("/\\")
-            else:
-                rel_path = album["folder_name"]
-
-            dest_dir = os.path.join(current_target_path, rel_path)
+            rel_parts = ServerPath.relative_parts(album["path"], library_roots[target_idx]) or [album["folder_name"]]
+            dest_dir = ServerPath.to_local(current_target_path, rel_parts)
 
             # Only proceed if there are files to copy
             has_files_to_copy = album["metadata_dir"] and len(album["files"]) > 0

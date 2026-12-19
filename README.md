@@ -41,7 +41,7 @@ The script uses Jellyfin's internal metadata structure and mimics the folder lay
 - **Windows long path support** (>260 characters)
 - **Command-line interface** with intuitive menus and colored output
 - Works against both older Jellyfin versions (10.x) and Jellyfin 12.0+, which switched to a different authentication header by default
-- Works with Jellyfin servers running on Linux, Docker (e.g. Unraid) or Windows
+- Works with Jellyfin servers running on Linux, Docker (e.g. Unraid) or Windows, also when the exporter runs on a different OS than the server (e.g. Jellyfin on Windows and the exporter on Linux, or the other way around)
 - **No third-party dependencies** runs on plain Python out of the box
 
 ---
@@ -76,12 +76,13 @@ This version reworks the file structure and configuration of the programm:
 2. Download the programm via releases
 3. Run `main.py` to start the application
 
-### ⚠️ Info for Windows users:
-The `readline` module is not included by default on Windows.
-Install the replacement with:<br>
+### ℹ️ Info for Windows users:
+The `readline` module is not included by default on Windows. The program runs without it, but installing the replacement adds line editing (arrow keys, input history) to all prompts:<br>
 ```bash
 pip install pyreadline3
 ```
+
+File and folder names on Windows can't contain characters like `:` or `?`. If the exporter runs on Windows while your Jellyfin server runs on Linux and some of your media folders or files contain such characters, those characters are removed from the exported names. These few folders then need to be renamed by hand to match the original names before Jellyfin picks them up.
 
 ---
 
@@ -190,22 +191,22 @@ The machine running this programm must have access to this path, as it will copy
 
 ## Screenshots
 
-![Main Menu](images/main_menu.png)<br>
+![Main Menu](images/1_main_menu.png)<br>
 *Main menu interface*
 
-![Library Menu](images/library_menu.png)<br>
+![Library Menu](images/2_library_menu.png)<br>
 *Library Menu*
 
-![Export Preview](images/export_preview.png)<br>
+![Export Preview](images/3_export_preview.png)<br>
 *Export preview*
 
-![Export Settings](images/export_settings.png)<br>
+![Export Settings](images/4_export_settings.png)<br>
 *Export configuration*
 
-![Operation Summary](images/operation_summary.png)<br>
+![Operation Summary](images/5_operation_summary.png)<br>
 *Operation Summary*
 
-![Folder](images/folder.png)<br>
+![Folder](images/6_folder.png)<br>
 *Folder*
 
 ---

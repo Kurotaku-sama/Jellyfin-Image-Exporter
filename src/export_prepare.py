@@ -2,6 +2,7 @@ import sys
 sys.dont_write_bytecode = True
 import os
 from .colors import Colors
+from .server_path import ServerPath
 
 class ExportPrepare:
     """Handles data preparation and user interaction for media library exports."""
@@ -75,7 +76,7 @@ class ExportPrepare:
 
             # Extract basic series information
             item_path = item.get("Path", "")
-            folder_name = os.path.basename(item_path.rstrip("/"))
+            folder_name = ServerPath.basename(item_path)
             images_data = jellyfin.get_item_images(item["Id"])
 
             # Process seasons data
@@ -143,8 +144,7 @@ class ExportPrepare:
             movie_collection.append({
                 "id": item["Id"],
                 "path": item_path,
-                "filename": os.path.basename(item_path),
-                "folder_path": os.path.dirname(item_path),
+                "filename": ServerPath.basename(item_path),
                 "metadata_dir": images_data["metadata_dir"],
                 "files": images_data["files"]
             })
@@ -197,8 +197,7 @@ class ExportPrepare:
             movie_collection.append({
                 "id": item["Id"],
                 "path": item_path,
-                "filename": os.path.basename(item_path),
-                "folder_path": os.path.dirname(item_path),
+                "filename": ServerPath.basename(item_path),
                 "metadata_dir": images_data["metadata_dir"],
                 "files": images_data["files"]
             })
@@ -253,8 +252,7 @@ class ExportPrepare:
             movie_collection.append({
                 "id": item["Id"],
                 "path": item_path,
-                "filename": os.path.basename(item_path),
-                "folder_path": os.path.dirname(item_path),
+                "filename": ServerPath.basename(item_path),
                 "metadata_dir": images_data["metadata_dir"],
                 "files": images_data["files"]
             })
@@ -304,7 +302,7 @@ class ExportPrepare:
                 continue
 
             item_path = item.get("Path", "")
-            folder_name = os.path.basename(item_path.rstrip("/"))
+            folder_name = ServerPath.basename(item_path)
             images_data = jellyfin.get_item_images(item["Id"])
 
             album_collection.append({
@@ -359,7 +357,7 @@ class ExportPrepare:
 
             if item_type == "Series":
                 item_path = item.get("Path", "")
-                folder_name = os.path.basename(item_path.rstrip("/"))
+                folder_name = ServerPath.basename(item_path)
                 images_data = jellyfin.get_item_images(item["Id"])
 
                 seasons_data = []
@@ -388,8 +386,7 @@ class ExportPrepare:
                 movie_collection.append({
                     "id": item["Id"],
                     "path": item_path,
-                    "filename": os.path.basename(item_path),
-                    "folder_path": os.path.dirname(item_path),
+                    "filename": ServerPath.basename(item_path),
                     "metadata_dir": images_data["metadata_dir"],
                     "files": images_data["files"]
                 })

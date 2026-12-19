@@ -21,7 +21,8 @@ class Jellyfin:
             api_key (str): API key for authentication
             library_path (str): Path to Jellyfin metadata folder
         """
-        self.url = url
+        # A trailing slash would turn every request into "<url>//<path>"
+        self.url = url.strip().rstrip("/") if url else url
         self.api_key = api_key
         self.library_path = library_path
 

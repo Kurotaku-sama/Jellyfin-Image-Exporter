@@ -10,6 +10,23 @@ from .settings import Settings, CONFIG_FILE
 
 class AutomationRunner:
     @staticmethod
+    def _mask_secret(value):
+        """
+        Masks a secret for log output, keeping only its last 4 characters
+        so different keys can still be told apart, e.g. "****a1b2".
+
+        Args:
+            value (str): The secret to mask
+
+        Returns:
+            str: The masked value, or "Not set" if empty
+        """
+        if not value:
+            return "Not set"
+        visible = value[-4:] if len(value) > 8 else ""
+        return f"****{visible}"
+
+    @staticmethod
     def run_from_args():
         """
         Runs automation mode using command-line arguments.
@@ -100,7 +117,7 @@ class AutomationRunner:
         jellyfin = Jellyfin(url, api_key)
         if not jellyfin.test_connection():
             print(f"URL: {url}")
-            print(f"API Key: {api_key}")
+            print(f"API Key: {AutomationRunner._mask_secret(api_key)}")
             sys.exit(1)
 
         # Get all libraries and find the one matching the provided ID
@@ -149,7 +166,7 @@ class AutomationRunner:
         print("\n=== Connection Information ===")
         print(f"Connection Method: {args.connection_method}")
         print(f"Jellyfin URL: {url}")
-        print(f"API Token: {api_key}")
+        print(f"API Token: {AutomationRunner._mask_secret(api_key)}")
         print(f"Metadata Path: {library_path}\n")
 
         # Wipe each target path's existing content before exporting, since
