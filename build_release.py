@@ -49,14 +49,15 @@ def build_release_zip():
     """
     Create the release ZIP file containing specified files and folders.
 
-    The ZIP will be named "Jellyfin Image Exporter VX.X.X.zip" based on the VERSION
+    The ZIP will be named "Jellyfin-Image-Exporter-vX.X.zip" based on the VERSION
     imported from src/version.py.
 
     Inside the ZIP, all files and folders will be contained within a top-level
-    directory named "Jellyfin Image Exporter VX.X.X" to keep everything organized.
+    directory named "Jellyfin-Image-Exporter-vX.X" to keep everything organized.
+    The lowercase "v" matches the release tags (e.g. v1.3).
     """
-    folder_name = f"{programm_name.replace(' ', '-')}-V{VERSION}"
-    zip_name = folder_name + ".zip"
+    folder_name = f"{programm_name.replace(' ', '-')}-v{VERSION}"
+    zip_name = f"{folder_name}.zip"
     print(f"Creating release zip: {zip_name}")
 
     with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zipf:
